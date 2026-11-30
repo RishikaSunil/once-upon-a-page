@@ -24,28 +24,18 @@
     <!-- Custom Storybook CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 
-    <!-- Immediate Theme & Atmosphere Hydration (Zero Flash) -->
+    <!-- Enforced Light Theme for Public Authentication Pages (Login & Registration) -->
     <script>
         (function() {
             try {
-                window.USER_PREFS = {{ user_preferences|tojson|safe if user_preferences else '{}' }};
-                var savedTheme = localStorage.getItem('storybook_theme') || (window.USER_PREFS && window.USER_PREFS.theme) || 'light';
-                if (savedTheme === 'dark') {
-                    document.documentElement.setAttribute('data-theme', 'dark');
-                } else {
-                    document.documentElement.setAttribute('data-theme', 'light');
-                }
-                var savedNightSky = localStorage.getItem('storybook_night_sky');
-                if (savedNightSky === 'false' || (savedNightSky === null && window.USER_PREFS && window.USER_PREFS.night_sky === false)) {
-                    document.documentElement.setAttribute('data-night-sky', 'false');
-                } else {
-                    document.documentElement.setAttribute('data-night-sky', 'true');
-                }
+                // Public auth pages (Login, Register) strictly enforce default Light Mode
+                document.documentElement.setAttribute('data-theme', 'light');
+                document.documentElement.setAttribute('data-night-sky', 'true');
             } catch(e) {}
         })();
     </script>
 </head>
-<body class="storybook-body {% if user_preferences and user_preferences.theme == 'dark' %}dark-theme{% endif %} {% if user_preferences and not user_preferences.night_sky %}night-sky-disabled{% endif %} {% block body_extra_class %}{% endblock %}">
+<body class="storybook-body auth-page light-mode-enforced {% block body_extra_class %}{% endblock %}">
 
     <!-- Background Media Block (e.g., custom Image or Video background) -->
     {% block background_media %}{% endblock %}

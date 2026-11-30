@@ -24,18 +24,18 @@
     <!-- Custom Storybook CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 
-    <!-- Immediate Theme & Atmosphere Hydration (Zero Flash) -->
+    <!-- Immediate Theme & Atmosphere Hydration (User-Isolated) -->
     <script>
         (function() {
             try {
+                window.CURRENT_USER_ID = {{ current_user.id }};
                 window.USER_PREFS = {{ user_preferences|tojson|safe if user_preferences else '{}' }};
-                var savedTheme = localStorage.getItem('storybook_theme') || (window.USER_PREFS && window.USER_PREFS.theme) || 'light';
-                if (savedTheme === 'dark') {
-                    document.documentElement.setAttribute('data-theme', 'dark');
-                } else {
-                    document.documentElement.setAttribute('data-theme', 'light');
-                }
-                var savedNightSky = localStorage.getItem('storybook_night_sky');
+                try { localStorage.removeItem('storybook_theme'); } catch(e) {}
+                var userKey = 'storybook_theme_' + window.CURRENT_USER_ID;
+                var savedTheme = localStorage.getItem(userKey) || (window.USER_PREFS && window.USER_PREFS.theme) || 'light';
+                document.documentElement.setAttribute('data-theme', savedTheme === 'dark' ? 'dark' : 'light');
+                var skyKey = 'storybook_night_sky_' + window.CURRENT_USER_ID;
+                var savedNightSky = localStorage.getItem(skyKey);
                 if (savedNightSky === 'false' || (savedNightSky === null && window.USER_PREFS && window.USER_PREFS.night_sky === false)) {
                     document.documentElement.setAttribute('data-night-sky', 'false');
                 } else {
@@ -208,7 +208,8 @@
                                     src="{{ media_url(spread.illustration) }}" 
                                     alt="{{ spread.title }} - Scene Illustration" 
                                     class="story-scene-img"
-                                    loading="eager"
+                                    loading="{% if loop.first %}eager{% else %}lazy{% endif %}"
+                                    {% if loop.first %}fetchpriority="high"{% endif %}
                                     decoding="async">
                             </div>
                             <div class="page-footer d-flex justify-content-between text-muted small mt-2">

@@ -24,28 +24,33 @@
     <!-- Custom Storybook CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 
-    <!-- Immediate Theme & Atmosphere Hydration (Zero Flash) -->
+    <!-- Immediate Theme & Atmosphere Hydration (Theme Isolation) -->
     <script>
         (function() {
             try {
+                window.CURRENT_USER_ID = {{ current_user.id if current_user.is_authenticated else 'null' }};
                 window.USER_PREFS = {{ user_preferences|tojson|safe if user_preferences else '{}' }};
-                var savedTheme = localStorage.getItem('storybook_theme') || (window.USER_PREFS && window.USER_PREFS.theme) || 'light';
-                if (savedTheme === 'dark') {
-                    document.documentElement.setAttribute('data-theme', 'dark');
-                } else {
-                    document.documentElement.setAttribute('data-theme', 'light');
-                }
-                var savedNightSky = localStorage.getItem('storybook_night_sky');
+                {% if current_user.is_authenticated %}
+                var userKey = 'storybook_theme_' + window.CURRENT_USER_ID;
+                var savedTheme = localStorage.getItem(userKey) || (window.USER_PREFS && window.USER_PREFS.theme) || 'light';
+                document.documentElement.setAttribute('data-theme', savedTheme === 'dark' ? 'dark' : 'light');
+                var skyKey = 'storybook_night_sky_' + window.CURRENT_USER_ID;
+                var savedNightSky = localStorage.getItem(skyKey);
                 if (savedNightSky === 'false' || (savedNightSky === null && window.USER_PREFS && window.USER_PREFS.night_sky === false)) {
                     document.documentElement.setAttribute('data-night-sky', 'false');
                 } else {
                     document.documentElement.setAttribute('data-night-sky', 'true');
                 }
+                {% else %}
+                // Public visitors strictly default to Light Mode
+                document.documentElement.setAttribute('data-theme', 'light');
+                document.documentElement.setAttribute('data-night-sky', 'true');
+                {% endif %}
             } catch(e) {}
         })();
     </script>
 </head>
-<body class="welcome-fullscreen-body {% if user_preferences and user_preferences.theme == 'dark' %}dark-theme{% endif %} {% if user_preferences and not user_preferences.night_sky %}night-sky-disabled{% endif %}">
+<body class="welcome-fullscreen-body {% if current_user.is_authenticated and user_preferences and user_preferences.theme == 'dark' %}dark-theme{% endif %} {% if current_user.is_authenticated and user_preferences and not user_preferences.night_sky %}night-sky-disabled{% endif %}">
 
     <!-- Full-Screen Cozy Bedtime Background (100vw x 100vh) -->
     <div class="welcome-fullscreen-bg" aria-hidden="true">

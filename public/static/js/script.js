@@ -357,7 +357,27 @@ window.toggleFavorite = function (event, bookId) {
 // 9. Reading Preferences & Theme Quick Toggle Manager
 // =============================================================================
 const StorybookPreferences = {
+    getUserKey: function (prefix) {
+        return window.CURRENT_USER_ID ? (prefix + '_' + window.CURRENT_USER_ID) : null;
+    },
+
+    isAuthPage: function () {
+        return document.body.classList.contains('auth-page') || 
+               document.body.classList.contains('light-mode-enforced') ||
+               document.querySelector('.auth-card, .login-container, .register-container') !== null;
+    },
+
     init: function () {
+        // Enforce strict Light Mode on Login and Registration pages
+        if (this.isAuthPage()) {
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.body.classList.remove('dark-theme');
+            return;
+        }
+
+        // Clean up any legacy unscoped theme keys from older versions
+        try { localStorage.removeItem('storybook_theme'); } catch(e) {}
+
         this.applyTheme();
         this.applyNightSky();
         this.setupThemeToggle();
@@ -365,19 +385,32 @@ const StorybookPreferences = {
     },
 
     getTheme: function () {
-        const stored = localStorage.getItem('storybook_theme');
+        if (this.isAuthPage()) return 'light';
+        const userKey = this.getUserKey('storybook_theme');
+        const stored = userKey ? localStorage.getItem(userKey) : null;
         if (stored) return stored;
         if (window.USER_PREFS && window.USER_PREFS.theme) return window.USER_PREFS.theme;
         return 'light';
     },
 
     setTheme: function (theme) {
-        localStorage.setItem('storybook_theme', theme);
+        if (this.isAuthPage()) return;
+        const userKey = this.getUserKey('storybook_theme');
+        if (userKey) {
+            localStorage.setItem(userKey, theme);
+        }
         this.applyTheme(theme);
-        this.syncToServer({ theme: theme });
+        if (window.CURRENT_USER_ID) {
+            this.syncToServer({ theme: theme });
+        }
     },
 
     applyTheme: function (theme) {
+        if (this.isAuthPage()) {
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.body.classList.remove('dark-theme');
+            return;
+        }
         const activeTheme = theme || this.getTheme();
         if (activeTheme === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
@@ -420,7 +453,8 @@ const StorybookPreferences = {
     },
 
     isNightSkyEnabled: function () {
-        const stored = localStorage.getItem('storybook_night_sky');
+        const userKey = this.getUserKey('storybook_night_sky');
+        const stored = userKey ? localStorage.getItem(userKey) : null;
         if (stored !== null) return stored === 'true';
         if (window.USER_PREFS && window.USER_PREFS.night_sky !== undefined) {
             return Boolean(window.USER_PREFS.night_sky);
@@ -429,9 +463,14 @@ const StorybookPreferences = {
     },
 
     setNightSky: function (enabled) {
-        localStorage.setItem('storybook_night_sky', enabled ? 'true' : 'false');
+        const userKey = this.getUserKey('storybook_night_sky');
+        if (userKey) {
+            localStorage.setItem(userKey, enabled ? 'true' : 'false');
+        }
         this.applyNightSky(enabled);
-        this.syncToServer({ night_sky: enabled });
+        if (window.CURRENT_USER_ID) {
+            this.syncToServer({ night_sky: enabled });
+        }
     },
 
     applyNightSky: function (enabled) {

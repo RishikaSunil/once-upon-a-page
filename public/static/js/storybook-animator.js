@@ -438,42 +438,51 @@
         },
 
         /**
-         * Attaches natural 3D Perspective Parallax Tilt on Cursor Move
+         * Attaches natural 3D Perspective Parallax Tilt on Cursor Move (rAF throttled)
          */
         attachParallaxTilt: function (frame, viewport) {
             if (prefersReducedMotion) return;
 
             let isHovered = false;
+            let cachedRect = null;
+            let rafId = null;
 
             frame.addEventListener('mouseenter', () => {
                 isHovered = true;
+                cachedRect = frame.getBoundingClientRect();
             });
 
             frame.addEventListener('mousemove', (e) => {
                 if (!isHovered) return;
-                const rect = frame.getBoundingClientRect();
-                if (rect.width === 0 || rect.height === 0) return;
+                if (!cachedRect) cachedRect = frame.getBoundingClientRect();
+                if (cachedRect.width === 0 || cachedRect.height === 0) return;
 
-                // Normalized mouse coordinates from center (-0.5 to 0.5)
-                const nx = (e.clientX - rect.left) / rect.width - 0.5;
-                const ny = (e.clientY - rect.top) / rect.height - 0.5;
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = requestAnimationFrame(() => {
+                    if (!isHovered || !cachedRect) return;
+                    // Normalized mouse coordinates from center (-0.5 to 0.5)
+                    const nx = (e.clientX - cachedRect.left) / cachedRect.width - 0.5;
+                    const ny = (e.clientY - cachedRect.top) / cachedRect.height - 0.5;
 
-                // Subtle, natural tilt angles (max 6-8 degrees)
-                const rotX = (ny * -10).toFixed(2);
-                const rotY = (nx * 12).toFixed(2);
+                    // Subtle, natural tilt angles (max 6-8 degrees)
+                    const rotX = (ny * -10).toFixed(2);
+                    const rotY = (nx * 12).toFixed(2);
 
-                viewport.style.setProperty('--rx', `${rotX}deg`);
-                viewport.style.setProperty('--ry', `${rotY}deg`);
+                    viewport.style.setProperty('--rx', `${rotX}deg`);
+                    viewport.style.setProperty('--ry', `${rotY}deg`);
 
-                // Directional light sheen reflection follows the light source
-                const sheenX = ((nx + 0.5) * 100).toFixed(1);
-                const sheenY = ((ny + 0.5) * 100).toFixed(1);
-                viewport.style.setProperty('--sheen-x', `${sheenX}%`);
-                viewport.style.setProperty('--sheen-y', `${sheenY}%`);
+                    // Directional light sheen reflection follows the light source
+                    const sheenX = ((nx + 0.5) * 100).toFixed(1);
+                    const sheenY = ((ny + 0.5) * 100).toFixed(1);
+                    viewport.style.setProperty('--sheen-x', `${sheenX}%`);
+                    viewport.style.setProperty('--sheen-y', `${sheenY}%`);
+                });
             });
 
             frame.addEventListener('mouseleave', () => {
                 isHovered = false;
+                cachedRect = null;
+                if (rafId) cancelAnimationFrame(rafId);
                 // Smoothly reset tilt back to neutral
                 viewport.style.setProperty('--rx', '0deg');
                 viewport.style.setProperty('--ry', '0deg');

@@ -322,44 +322,34 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // =========================================================================
-    // 4. Preload & Hardware Decode Upcoming Spread Images
+    // 4. Lightweight Idle Decode for Upcoming Spread Images
     // =========================================================================
     function prepareUpcomingPages(currentIndex) {
         if (!bookElement) return;
         const pages = bookElement.querySelectorAll('.page');
         if (!pages || pages.length === 0) return;
 
-        const targets = [
-            currentIndex, currentIndex + 1,
-            currentIndex + 2, currentIndex + 3,
-            currentIndex + 4, currentIndex + 5,
-            currentIndex - 2, currentIndex - 1
-        ];
+        const scheduleDecode = () => {
+            const targets = [
+                currentIndex, currentIndex + 1,
+                currentIndex + 2, currentIndex + 3
+            ];
 
-        targets.forEach(idx => {
-            if (idx >= 0 && idx < pages.length) {
-                const img = pages[idx].querySelector('.story-scene-img');
-                if (img && typeof img.decode === 'function') {
-                    img.decode().catch(() => {});
+            targets.forEach(idx => {
+                if (idx >= 0 && idx < pages.length) {
+                    const img = pages[idx].querySelector('.story-scene-img');
+                    if (img && typeof img.decode === 'function' && !img.complete) {
+                        img.decode().catch(() => {});
+                    }
                 }
-            }
-        });
-    }
+            });
+        };
 
-    function preloadAndDecodeSpreadImages() {
-        const imgs = document.querySelectorAll('.story-scene-img, .closed-cover-artwork-img');
-        imgs.forEach(img => {
-            if (img.src) {
-                if (typeof img.decode === 'function') {
-                    img.decode().catch(() => {});
-                }
-                const p = new Image();
-                p.src = img.src;
-                if (typeof p.decode === 'function') {
-                    p.decode().catch(() => {});
-                }
-            }
-        });
+        if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(scheduleDecode, { timeout: 1000 });
+        } else {
+            setTimeout(scheduleDecode, 120);
+        }
     }
 
     // =========================================================================
@@ -573,8 +563,12 @@ document.addEventListener('DOMContentLoaded', function () {
     // Pre-initialize StPageFlip so pages, canvases and layouts are 100% prepared
     initializeFlipBook();
 
-    // Preload & hardware decode spread scene illustrations into browser memory
-    preloadAndDecodeSpreadImages();
+    // Prepare initial pages during idle time so page initialization does not drop frames
+    if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(() => prepareUpcomingPages(0), { timeout: 1500 });
+    } else {
+        setTimeout(() => prepareUpcomingPages(0), 300);
+    }
 
     // Event listeners for Opening the Book
     if (closedBookTrigger) {
